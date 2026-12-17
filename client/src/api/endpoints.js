@@ -1,4 +1,4 @@
-import { request } from './client.js';
+import { request, requestBlob } from './client.js';
 
 const withMonth = (month) => (month ? `?month=${encodeURIComponent(month)}` : '');
 
@@ -28,6 +28,7 @@ export const resourcesApi = {
   update: (id, data) => request(`/resources/${id}`, { method: 'PATCH', body: data }),
   remove: (id) => request(`/resources/${id}`, { method: 'DELETE' }),
   history: (id) => request(`/resources/${id}/costs`),
+  exportHistory: (id) => requestBlob(`/resources/${id}/costs/export`),
 };
 
 export const costsApi = {

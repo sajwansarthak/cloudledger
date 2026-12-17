@@ -80,3 +80,11 @@ export async function getResourceCosts(ownerId, resourceId) {
     .limit(HISTORY_LIMIT);
   return { resource, entries };
 }
+
+/** Every recorded month for one owned resource, formatted as a CSV download. */
+export async function getResourceCostHistoryCsv(ownerId, resourceId) {
+  const resource = await findOwnedResource(ownerId, resourceId);
+  const entries = await CostEntry.find({ resource: resource._id }).sort({ month: -1 }).lean();
+  const rows = entries.map((entry) => `${entry.month},${fromCents(entry.amountCents)}`);
+  return { resource, csv: ['month,cost_usd', ...rows].join('\r\n') + '\r\n' };
+}

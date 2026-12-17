@@ -10,6 +10,7 @@ router.use(requireAuth);
 
 router.patch('/:id', validate({ params: idParams, body: updateResourceSchema }), resources.update);
 router.delete('/:id', validate({ params: idParams }), resources.remove);
+router.get('/:id/costs/export', validate({ params: idParams }), resources.exportCostHistory);
 router.get('/:id/costs', validate({ params: idParams }), resources.costHistory);
 
 export default router;

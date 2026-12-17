@@ -126,6 +126,40 @@ describe('recording costs', () => {
     ]);
   });
 
+  it('exports every recorded month as a newest-first CSV', async () => {
+    const { agent } = await signedInAgent();
+    const project = await createProject(agent);
+    const resource = await createResource(agent, project.id);
+
+    for (let monthsAgo = 0; monthsAgo < 25; monthsAgo += 1) {
+      await recordCosts(agent, project.id, shiftMonth(thisMonth, -monthsAgo), [
+        { resourceId: resource.id, amount: monthsAgo + 1 },
+      ]).expect(200);
+    }
+
+    const response = await agent.get(`/api/resources/${resource.id}/costs/export`).expect(200);
+
+    expect(response.headers['content-type']).toMatch(/^text\/csv/);
+    expect(response.headers['content-disposition']).toBe(
+      'attachment; filename="web-api-cost-history.csv"',
+    );
+    const rows = response.text.trimEnd().split('\r\n');
+    expect(rows).toHaveLength(26);
+    expect(rows[0]).toBe('month,cost_usd');
+    expect(rows[1]).toBe(`${thisMonth},1`);
+    expect(rows.at(-1)).toBe(`${shiftMonth(thisMonth, -24)},25`);
+  });
+
+  it('only exports cost history to its owner', async () => {
+    const alice = await signedInAgent();
+    const bob = await signedInAgent();
+    const project = await createProject(alice.agent);
+    const resource = await createResource(alice.agent, project.id);
+
+    await bob.agent.get(`/api/resources/${resource.id}/costs/export`).expect(404);
+    await alice.agent.get('/api/resources/000000000000000000000000/costs/export').expect(404);
+  });
+
   it('clears an entry when amount is null', async () => {
     const { agent } = await signedInAgent();
     const project = await createProject(agent);

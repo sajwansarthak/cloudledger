@@ -25,3 +25,17 @@ export async function remove(req, res) {
 export async function costHistory(req, res) {
   res.json(await resources.getResourceCosts(req.user.id, req.valid.params.id));
 }
+
+export async function exportCostHistory(req, res) {
+  const { resource, csv } = await resources.getResourceCostHistoryCsv(
+    req.user.id,
+    req.valid.params.id,
+  );
+  const filename =
+    resource.name.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'resource';
+
+  res
+    .type('text/csv')
+    .set('Content-Disposition', `attachment; filename="${filename}-cost-history.csv"`)
+    .send(csv);
+}
