@@ -40,7 +40,7 @@ Small teams often run workloads on more than one cloud: an API on AWS, a data wa
 | **Projects**      | Create, edit and delete projects. Each has a monthly budget and an alert threshold (for example, warn at 80%).                                                                                                                                    |
 | **Resources**     | Track the resources a project pays for: provider (AWS, Google Cloud, Azure, DigitalOcean, other), category, service, region, environment and status (active, stopped, terminated).                                                                |
 | **Monthly costs** | Enter a whole month of costs for every resource on one screen, the way you would copy figures from an invoice. Includes "copy last month", a live total and per-row validation. Saving the same month again updates it instead of duplicating it. |
-| **Cost history**  | Month-by-month history for each resource, with delete.                                                                                                                                                                                            |
+| **Cost history**  | Month-by-month history for each resource, with delete and a CSV download of every recorded month.                                                                                                                                                 |
 | **Dashboard**     | Spend this month compared with last month, combined budget use, a 6-month trend against the budget, a budget status for each project, and spend split by provider and by category.                                                                |
 | **Insights**      | Computed by the API: **over budget**, **near budget** (threshold reached), **idle spend** (a stopped or terminated resource still billing) and **cost spikes** (at least 1.5x last month and at least $10 more).                                  |
 | **Month picker**  | Every view can step back through earlier months. Future months are blocked because they have no actual spend yet.                                                                                                                                 |
@@ -157,6 +157,7 @@ All endpoints are under `/api`. Everything except register, login, logout and he
 | `PUT`                      | `/projects/:id/costs`                             | Record a month of costs in bulk (`amount: null` clears an entry)                  |
 | `PATCH` / `DELETE`         | `/resources/:id`                                  | Update / delete (removes its cost history too)                                    |
 | `GET`                      | `/resources/:id/costs`                            | Cost history (latest 24 months)                                                   |
+| `GET`                      | `/resources/:id/costs/export`                     | Full cost history as a CSV download                                               |
 | `DELETE`                   | `/costs/:id`                                      | Delete a single cost entry                                                        |
 
 ### Design decisions
@@ -229,20 +230,20 @@ Open **http://localhost:5173**.
 ## Testing
 
 ```bash
-npm test     # 79 tests: 51 server + 28 client
+npm test     # 83 tests: 54 server + 29 client
 ```
 
-**Server (Vitest + Supertest + in-memory MongoDB, 51 tests).** These tests send real HTTP requests to the real Express app, backed by a throwaway MongoDB, so routing, validation, auth, database indexes and aggregations are all exercised together.
+**Server (Vitest + Supertest + in-memory MongoDB, 54 tests).** These tests send real HTTP requests to the real Express app, backed by a throwaway MongoDB, so routing, validation, auth, database indexes and aggregations are all exercised together.
 
-- Auth: registration validation; duplicate email in any letter case (409); the password hash is never returned; the cookie is `HttpOnly` and `SameSite=Lax`; a wrong password and an unknown email get the same error; tampered tokens and logout.
+- Auth: registration validation; duplicate email in any letter case (409); the password hash is never returned; the cookie is `HttpOnly` and `SameSite=Lax`; a wrong password and an unknown email get the same error; tampered tokens and logout; the login rate limiter returns 429 on the 21st attempt.
 - Projects: CRUD, validation, case-insensitive unique names, 6-month trend, cascade delete.
-- Resources and costs: enum validation, duplicate names, bulk upsert and its idempotency, `null` clears an entry, future months, negative amounts and too many decimals rejected, a batch containing a resource from another project rejected **with nothing written**.
+- Resources and costs: enum validation, duplicate names, bulk upsert and its idempotency, `null` clears an entry, future months, negative amounts and too many decimals rejected, a batch containing a resource from another project rejected **with nothing written**; CSV export contents and owner-only access.
 - Dashboard: totals, trend, breakdowns and each insight rule, computed from a known scenario.
 - **Isolation:** another user cannot read, edit or delete projects, resources or cost entries, and never sees them in lists or totals.
 - Errors: malformed JSON (400), unknown routes (404), the health check.
 - Unit: budget status thresholds, cents conversion (`0.29 * 100`), month arithmetic across years.
 
-**Client (Vitest + React Testing Library, 28 tests).** Form validation and submitted payloads, server error mapping (field errors and 409), login redirecting back to the page the user wanted, the record-costs form sending only changed rows, budget meter accessibility, formatting and chart tick helpers.
+**Client (Vitest + React Testing Library, 29 tests).** Form validation and submitted payloads, server error mapping (field errors and 409), login redirecting back to the page the user wanted, the record-costs form sending only changed rows, the CSV download, budget meter accessibility, formatting and chart tick helpers.
 
 **End-to-end walkthrough.** The main workflows were scripted and run in headless Chrome against the running app:
 
@@ -274,19 +275,80 @@ CI (GitHub Actions) runs lint, tests and the client build for both packages, plu
 - **Budgets have no history.** The budget line on the trend chart uses the current budget for every month.
 - **The current month is treated as complete.** There is no forecast of month-end spend.
 - **Cascading deletes are not wrapped in a MongoDB transaction** (that needs a replica set). The delete order keeps a partial failure retryable, but it is not atomic.
-- **Sessions are stateless JWTs.** Logging out clears the cookie, but a stolen token stays valid until it expires (7 days). A per-user token version would allow revoking sessions on the server.
+- **Sessions are stateless JWTs.** Logging out clears the cookie, but a stolen token stays valid until it expires (7 days by default). A per-user token version would allow revoking sessions on the server.
+- **The Docker Compose defaults are for local use only.** The stack falls back to a placeholder `JWT_SECRET` and sends the session cookie over plain HTTP so that it runs with no setup. A real deployment must set its own `JWT_SECRET`, serve over HTTPS and set `COOKIE_SECURE=true`.
+- **The password length limit counts characters, not bytes.** bcrypt ignores everything after the first 72 bytes, so the end of a password made of many multi-byte characters (such as emoji) is ignored.
+- **CSV download follow-ups.** The API does not expose `Content-Disposition` through CORS, so a client on a different origin falls back to the filename `cost-history.csv`. The download's object URL is revoked straight after the click, and the client test covers only a successful download.
 - **One user per workspace:** no teams, sharing or roles. No email verification or password reset.
 - **The rate limiter is in-memory,** so it counts per API instance. Several instances would need a shared store such as Redis.
 - On the login page the browser console shows one expected `401` from `GET /api/auth/me`, which is how the app finds out that nobody is signed in.
 
 ## Code0 usage
 
-> **TODO (Sarthak):** fill this in with your own experience. Describe 3–5 development activities where you used the Code0 VS Code extension, and be specific.
+The first version of CloudLedger was built with help from Claude Code; those commits carry a `Co-Authored-By: Claude` line. After that I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) to extend and test the project. These are the activities I did with Code0.
 
-| #   | Activity          | How Code0 helped | What I verified independently | Outcome |
-| --- | ----------------- | ---------------- | ----------------------------- | ------- |
-| 1   | _to be completed_ |                  |                               |         |
-| 2   | _to be completed_ |                  |                               |         |
-| 3   | _to be completed_ |                  |                               |         |
+### 1. Testing the login rate limiter
 
-**Overall experience:** _to be completed._
+**Task.** Login and registration allow 20 attempts per IP every 15 minutes. The limiter is switched off in test mode so the other tests can sign in freely, which meant nothing tested the limiter itself.
+
+**How Code0 helped.** Code0 wrote [`server/tests/auth-rate-limit.test.js`](server/tests/auth-rate-limit.test.js). The test mocks the config into a non-test environment so the limiter is active, sends 20 failed logins that each get `401`, and checks that the 21st gets `429` with the limiter's error message.
+
+**What I verified.** I checked the limit of 20 and the error message in the test against the limiter in [`server/src/routes/auth.routes.js`](server/src/routes/auth.routes.js), and ran the full test suite to confirm the new test passes alongside the existing ones.
+
+**Outcome.** The rate limiter is covered by the test suite and runs in CI.
+
+### 2. CSV export of a resource's cost history
+
+**Task.** The cost history dialog shows a resource's latest 24 months, but there was no way to take the data out of the app.
+
+**How Code0 helped.** I used Code0's planning step first. It read the existing route, controller and service layers and wrote a plan covering the new endpoint, reuse of the existing ownership check, the download button, tests, risks and how to undo the change. The plan was approved before any code changed; its task list is in [`.code0/tasks/`](.code0/tasks/). Code0 then added `GET /api/resources/:id/costs/export`, a **Download CSV** button in the cost history dialog, two server tests (CSV contents and owner-only access) and a client test for the download.
+
+**What I verified.**
+
+- In the service, the export uses the same `findOwnedResource` check as the other resource endpoints, so another user's resource returns `404`.
+- In the controller, the resource name is cleaned before it goes into the download filename, so quotes or slashes in a name cannot break the `Content-Disposition` header.
+- I rebuilt the Docker stack, downloaded a CSV from the cost history dialog and compared it with the table.
+- I ran the test suite. Two of the changed files did not match the project's Prettier style, and `npm run format` fixed them.
+
+**Outcome.** Users can download a resource's full cost history as `<resource-name>-cost-history.csv` with `month,cost_usd` columns. The existing JSON history endpoint is unchanged.
+
+### 3. Reviewing the dashboard calculations
+
+**Task.** The dashboard's totals, budget percentages and insights come from MongoDB aggregations in [`server/src/services/dashboard.service.js`](server/src/services/dashboard.service.js), the hardest part of the code to read. I wanted an explanation of each calculation, checked against what the tests assert.
+
+**How Code0 helped.** Code0's PR Reviewer explained the calculations and compared them with [`server/tests/dashboard.test.js`](server/tests/dashboard.test.js). Totals and trends are summed in integer cents and converted to dollars only in the response, budget percentages are rounded to one decimal place, and insights are sorted by severity. Every figure the tests assert ($725.50, $200.00, 262.8% and 55.8%) matched the code. It flagged one possible documentation mismatch, in the comment on `SPIKE_MIN_CENTS` in [`server/src/constants.js`](server/src/constants.js).
+
+**What I verified.** I asked Code0 to check its explanation against the dashboard tests rather than take it on trust.
+
+**Outcome.** No code change was needed. The flagged comment is correct: its $0.10 → $0.30 example triples but grows by only $0.20, which is exactly the kind of change the $10 floor is there to ignore. The reviewer's one flag was a false positive.
+
+### 4. Security review of login and sessions
+
+**Task.** Check the login and session code for security problems before submitting.
+
+**How Code0 helped.** Code0 handed the review to its Security Reviewer agent, which reported four findings, each pointing at the files involved:
+
+- **High:** [`docker-compose.yml`](docker-compose.yml) runs the API in production mode with a committed fallback `JWT_SECRET`, and the server accepts it. A deployment that kept the default would let anyone who has read the repository forge sessions.
+- **Medium:** Compose sets `COOKIE_SECURE: 'false'`, so the session cookie is also sent over plain HTTP.
+- **Medium:** logout only clears the cookie. Sessions are stateless JWTs, so a copied token stays valid until it expires (7 days by default, up to 30 with `SESSION_DAYS`).
+- **Low:** the 72-character password limit counts characters, not bytes, but bcrypt only uses the first 72 bytes, so a password with multi-byte characters can go past it.
+
+**What I verified.** I asked Code0 to check each finding against the source itself instead of accepting the reviewer's report. It confirmed all four from the cited files.
+
+**Outcome.** No code was changed. The Compose defaults exist so the local Docker stack runs over plain HTTP with no setup, and the environment table already said `JWT_SECRET` is required in production. The logout finding was already under [Known limitations](#known-limitations); the Compose defaults and the password byte limit are now listed there too.
+
+### 5. Reviewing the CSV change before committing it
+
+**Task.** Review the uncommitted CSV export from activity 2 before committing it.
+
+**How Code0 helped.** Code0's PR Reviewer found no blockers, two minor download issues and a test gap:
+
+- The API's CORS settings do not expose the `Content-Disposition` header. If the client and API were on different origins, the browser could not read the server's filename and the download would fall back to `cost-history.csv`.
+- [`CostHistory.jsx`](client/src/features/resources/CostHistory.jsx) revokes the download's object URL straight after clicking the link; revoking it a moment later is more reliable.
+- The client test covers a successful download only, not a failed download or an empty history.
+
+**What I verified.** I asked for the review before committing, and Code0 checked each point against the current files before reporting.
+
+**Outcome.** No blockers. The two download issues and the missing tests are listed under [Known limitations](#known-limitations) as follow-up work.
+
+**Overall experience.** The planning step worked well: for the CSV export, Code0 read the existing routes, services and components before proposing anything, and its plan listed the files it would change, the risks and how to undo it, so the approach could be checked before any code was written. Its output still needed review. Two of the files it changed did not match the project's formatting, and its rate-limiter test also turns on request logging, so every test run prints 21 extra log lines. I treated its reviews as leads to check against the code, not as conclusions, and that mattered: the one issue the dashboard review flagged turned out to be a false positive.
