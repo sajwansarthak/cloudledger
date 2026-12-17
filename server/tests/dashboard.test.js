@@ -12,7 +12,11 @@ async function seedScenario(agent) {
   const shop = await createProject(agent, { name: 'Shop', monthlyBudget: 300 });
   const data = await createProject(agent, { name: 'Data', monthlyBudget: 1000 });
 
-  const web = await createResource(agent, shop.id, { name: 'web', provider: 'aws', category: 'compute' });
+  const web = await createResource(agent, shop.id, {
+    name: 'web',
+    provider: 'aws',
+    category: 'compute',
+  });
   const db = await createResource(agent, shop.id, {
     name: 'db',
     provider: 'aws',
@@ -91,15 +95,28 @@ describe('GET /api/dashboard', () => {
       ['cost_spike', 'info'],
     ]);
     expect(body.insights[0].projectId).toBe(shop.id);
-    expect(body.insights[1]).toMatchObject({ resourceId: oldVm.id, title: expect.stringMatching(/stopped/) });
-    expect(body.insights[2]).toMatchObject({ resourceId: web.id, title: expect.stringMatching(/100%/) });
+    expect(body.insights[1]).toMatchObject({
+      resourceId: oldVm.id,
+      amount: 25.5,
+      title: expect.stringMatching(/stopped/),
+    });
+    expect(body.insights[2]).toMatchObject({
+      resourceId: web.id,
+      amount: 100,
+      title: expect.stringMatching(/100%/),
+    });
   });
 
   it('returns zeros for a user with no data', async () => {
     const { agent } = await signedInAgent();
     const { body } = await agent.get('/api/dashboard').expect(200);
 
-    expect(body.totals).toMatchObject({ spent: 0, budget: 0, changePct: null, budgetUsedPct: null });
+    expect(body.totals).toMatchObject({
+      spent: 0,
+      budget: 0,
+      changePct: null,
+      budgetUsedPct: null,
+    });
     expect(body.trend.every((t) => t.spent === 0)).toBe(true);
     expect(body.insights).toEqual([]);
   });

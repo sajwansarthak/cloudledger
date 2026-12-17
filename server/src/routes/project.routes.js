@@ -29,6 +29,10 @@ router.post(
   validate({ params: idParams, body: createResourceSchema }),
   resources.createForProject,
 );
-router.put('/:id/costs', validate({ params: idParams, body: upsertCostsSchema }), costs.upsertForProject);
+router.put(
+  '/:id/costs',
+  validate({ params: idParams, body: upsertCostsSchema }),
+  costs.upsertForProject,
+);
 
 export default router;

@@ -18,6 +18,7 @@ import { currentMonth, monthRange } from '../src/utils/month.js';
 
 const DEMO_USER = { name: 'Demo User', email: 'demo@cloudledger.dev', password: 'demo1234' };
 
+// prettier-ignore
 const PROJECTS = [
   {
     name: 'Storefront',
@@ -118,7 +119,16 @@ async function seed() {
       monthlyBudgetCents: toCents(monthlyBudget),
     });
 
-    for (const [name, provider, category, service, region, environment, status, costs] of resources) {
+    for (const [
+      name,
+      provider,
+      category,
+      service,
+      region,
+      environment,
+      status,
+      costs,
+    ] of resources) {
       const resource = await Resource.create({
         owner: user._id,
         project: project._id,

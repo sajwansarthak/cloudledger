@@ -30,7 +30,9 @@ function withSpend(project, spentCents, resourceCount) {
 
 /** Convert API fields (dollars) to stored fields (cents). */
 function toDocumentFields({ monthlyBudget, ...rest }) {
-  return monthlyBudget === undefined ? rest : { ...rest, monthlyBudgetCents: toCents(monthlyBudget) };
+  return monthlyBudget === undefined
+    ? rest
+    : { ...rest, monthlyBudgetCents: toCents(monthlyBudget) };
 }
 
 export async function listProjects(ownerId, month) {
@@ -41,7 +43,10 @@ export async function listProjects(ownerId, month) {
       { $match: { owner, month } },
       { $group: { _id: '$project', cents: { $sum: '$amountCents' } } },
     ]),
-    Resource.aggregate([{ $match: { owner } }, { $group: { _id: '$project', count: { $sum: 1 } } }]),
+    Resource.aggregate([
+      { $match: { owner } },
+      { $group: { _id: '$project', count: { $sum: 1 } } },
+    ]),
   ]);
 
   const spendByProject = mapById(spendRows, 'cents');

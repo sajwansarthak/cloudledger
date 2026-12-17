@@ -152,6 +152,7 @@ export function buildInsights(projectSummaries, resourceRows) {
         severity: 'warning',
         projectId,
         resourceId: String(r._id),
+        amount: fromCents(r.current),
         title: `${r.name} is ${r.status} but still costing money`,
         message: `${formatUSD(fromCents(r.current))} this month in ${where}. Check for leftover disks, IPs or snapshots.`,
       });
@@ -164,6 +165,7 @@ export function buildInsights(projectSummaries, resourceRows) {
         severity: 'info',
         projectId,
         resourceId: String(r._id),
+        amount: fromCents(r.current - r.previous),
         title: `${r.name} cost jumped ${percentChange(r.current, r.previous)}%`,
         message: `${formatUSD(fromCents(r.previous))} last month → ${formatUSD(fromCents(r.current))} this month in ${where}.`,
       });

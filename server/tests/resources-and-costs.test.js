@@ -66,9 +66,9 @@ describe('resources', () => {
       .expect(200);
     expect(updated.body.resource.status).toBe('stopped');
 
-    await recordCosts(agent, project.id, thisMonth, [{ resourceId: resource.id, amount: 5 }]).expect(
-      200,
-    );
+    await recordCosts(agent, project.id, thisMonth, [
+      { resourceId: resource.id, amount: 5 },
+    ]).expect(200);
     await agent.delete(`/api/resources/${resource.id}`).expect(204);
     await agent.get(`/api/resources/${resource.id}/costs`).expect(404);
 
@@ -76,7 +76,7 @@ describe('resources', () => {
     expect(summary.body.project.spent).toBe(0);
   });
 
-  it("cannot be edited by another user", async () => {
+  it('cannot be edited by another user', async () => {
     const alice = await signedInAgent();
     const bob = await signedInAgent();
     const project = await createProject(alice.agent);
@@ -110,9 +110,9 @@ describe('recording costs', () => {
     expect(res.body).toEqual({ month: thisMonth, saved: 2, cleared: 0 });
 
     // Saving the same month again updates instead of duplicating.
-    await recordCosts(agent, project.id, thisMonth, [{ resourceId: api.id, amount: 120.25 }]).expect(
-      200,
-    );
+    await recordCosts(agent, project.id, thisMonth, [
+      { resourceId: api.id, amount: 120.25 },
+    ]).expect(200);
 
     const list = await agent.get(`/api/projects/${project.id}/resources`).expect(200);
     const byName = Object.fromEntries(list.body.resources.map((r) => [r.name, r]));
@@ -130,9 +130,9 @@ describe('recording costs', () => {
     const { agent } = await signedInAgent();
     const project = await createProject(agent);
     const resource = await createResource(agent, project.id);
-    await recordCosts(agent, project.id, thisMonth, [{ resourceId: resource.id, amount: 42 }]).expect(
-      200,
-    );
+    await recordCosts(agent, project.id, thisMonth, [
+      { resourceId: resource.id, amount: 42 },
+    ]).expect(200);
 
     const res = await recordCosts(agent, project.id, thisMonth, [
       { resourceId: resource.id, amount: null },

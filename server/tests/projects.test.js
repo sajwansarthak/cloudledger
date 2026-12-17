@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createProject,
-  createResource,
-  recordCosts,
-  signedInAgent,
-  thisMonth,
-} from './helpers.js';
+import { createProject, createResource, recordCosts, signedInAgent, thisMonth } from './helpers.js';
 
 describe('projects', () => {
   it('creates a project and lists it with spend and budget status', async () => {
@@ -25,9 +19,9 @@ describe('projects', () => {
     expect(project.monthlyBudgetCents).toBeUndefined();
 
     const resource = await createResource(agent, project.id);
-    await recordCosts(agent, project.id, thisMonth, [{ resourceId: resource.id, amount: 850.5 }]).expect(
-      200,
-    );
+    await recordCosts(agent, project.id, thisMonth, [
+      { resourceId: resource.id, amount: 850.5 },
+    ]).expect(200);
 
     const res = await agent.get('/api/projects').expect(200);
     expect(res.body.month).toBe(thisMonth);
@@ -104,9 +98,9 @@ describe('projects', () => {
     const { agent } = await signedInAgent();
     const project = await createProject(agent);
     const resource = await createResource(agent, project.id);
-    await recordCosts(agent, project.id, thisMonth, [{ resourceId: resource.id, amount: 10 }]).expect(
-      200,
-    );
+    await recordCosts(agent, project.id, thisMonth, [
+      { resourceId: resource.id, amount: 10 },
+    ]).expect(200);
 
     await agent.delete(`/api/projects/${project.id}`).expect(204);
     await agent.get(`/api/projects/${project.id}`).expect(404);

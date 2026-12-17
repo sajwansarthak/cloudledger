@@ -13,11 +13,7 @@ export async function createForProject(req, res) {
 }
 
 export async function update(req, res) {
-  const resource = await resources.updateResource(
-    req.user.id,
-    req.valid.params.id,
-    req.valid.body,
-  );
+  const resource = await resources.updateResource(req.user.id, req.valid.params.id, req.valid.body);
   res.json({ resource });
 }
 
